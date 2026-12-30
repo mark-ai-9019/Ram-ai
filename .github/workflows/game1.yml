@@ -1,0 +1,119 @@
+name: Build Koppal Bus Game
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Create game files
+        run: |
+          mkdir -p app/src/main/java/com/ram/busgame
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "BusGame"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application' version '8.5.2' apply false
+            id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+            namespace 'com.ram.busgame'
+            compileSdk 34
+            defaultConfig { applicationId "com.ram.busgame"; minSdk 26; targetSdk 34; versionCode 1; versionName "1.0" }
+          }
+          dependencies { implementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.24" }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <uses-permission android:name="android.permission.INTERNET"/>
+          <application android:label="Koppal KSRTC Bus" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="true">
+          <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
+          <intent-filter><action android:name="android.intent.action.MAIN"/>
+          <category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+          </activity></application></manifest>
+          EOF
+          cat > app/src/main/java/com/ram/busgame/MainActivity.kt <<'EOF'
+          package com.ram.busgame
+          import android.app.Activity
+          import android.os.Bundle
+          import android.webkit.WebView
+          class MainActivity : Activity() {
+            override fun onCreate(b: Bundle?) {
+              super.onCreate(b)
+              val w = WebView(this)
+              w.settings.javaScriptEnabled = true
+              w.settings.domStorageEnabled = true
+              setContentView(w)
+              w.loadDataWithBaseURL("https://maps.google.com/", HTML, "text/html", "UTF-8", null)
+            }
+            companion object { val HTML = """
+          <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+          <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+          <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+          <style>
+          body{margin:0;font-family:sans-serif;overflow:hidden}
+          #map{position:fixed;inset:0}
+          #top{position:fixed;top:8px;left:8px;z-index:999;background:#c62828;color:white;padding:8px;border-radius:10px;font-weight:bold}
+          select{font-size:16px}
+          .btn{position:fixed;z-index:999;width:78px;height:78px;border-radius:50%;border:3px solid white;background:rgba(0,0,0,.65);color:white;font-size:30px}
+          #left{left:15px;bottom:25px}#right{left:110px;bottom:25px}
+          #gas{right:15px;bottom:115px;background:rgba(0,130,0,.8);font-size:17px}
+          #brake{right:15px;bottom:25px;background:rgba(200,0,0,.8);font-size:17px}
+          #speed{position:fixed;right:110px;bottom:25px;z-index:999;background:white;padding:10px;border-radius:10px;font-weight:bold}
+          .bus{background:#d32f2f;color:white;border:3px solid #fff;border-radius:8px;text-align:center;font-weight:bold;font-size:11px;line-height:16px;box-shadow:0 2px 8px #000}
+          </style></head><body>
+          <div id="map"></div>
+          <div id="top">🚌 KSRTC <select id="dist"></select></div>
+          <div id="speed">0 km/h</div>
+          <button class="btn" id="left">◀</button><button class="btn" id="right">▶</button>
+          <button class="btn" id="gas">▲<br>Gas</button><button class="btn" id="brake">▼<br>Brake</button>
+          <script>
+          var districts=[["ಕೊಪ್ಪಳ",15.351807,76.148832],["ಬೆಂಗಳೂರು ನಗರ",12.9716,77.5946],["ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",13.2846,77.6200],["ರಾಮನಗರ",12.7150,77.2810],["ತುಮಕೂರು",13.3379,77.1173],["ಕೋಲಾರ",13.1367,78.1292],["ಚಿಕ್ಕಬಳ್ಳಾಪುರ",13.4355,77.7315],["ಮೈಸೂರು",12.2958,76.6394],["ಮಂಡ್ಯ",12.5223,76.8954],["ಹಾಸನ",13.0033,76.1004],["ಚಾಮರಾಜನಗರ",11.9261,76.9437],["ಕೊಡಗು",12.4244,75.7382],["ಚಿಕ್ಕಮಗಳೂರು",13.3161,75.7720],["ಶಿವಮೊಗ್ಗ",13.9299,75.5681],["ದಾವಣಗೆರೆ",14.4644,75.9218],["ಚಿತ್ರದುರ್ಗ",14.2251,76.3980],["ಮಂಗಳೂರು ದ.ಕ.",12.9141,74.8560],["ಉಡುಪಿ",13.3409,74.7421],["ಉತ್ತರ ಕನ್ನಡ",14.7937,74.6869],["ಬೆಳಗಾವಿ",15.8497,74.4977],["ಧಾರವಾಡ",15.4589,75.0078],["ಗದಗ",15.4319,75.6355],["ಹಾವೇರಿ",14.7935,75.4045],["ಬಾಗಲಕೋಟೆ",16.1691,75.6615],["ವಿಜಯಪುರ",16.8302,75.7100],["ಕಲಬುರಗಿ",17.3297,76.8343],["ಬೀದರ್",17.9104,77.5199],["ರಾಯಚೂರು",16.2076,77.3463],["ಯಾದಗಿರಿ",16.7700,77.1376],["ಬಳ್ಳಾರಿ",15.1394,76.9214],["ವಿಜಯನಗರ",15.2689,76.3909]];
+          var lat=15.351807,lng=76.148832,head=0,speed=0,keys={};
+          var map=L.map('map',{zoomControl:false,attributionControl:false}).setView([lat,lng],17);
+          L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',{maxZoom:20}).addTo(map);
+          var icon=L.divIcon({className:'',html:'<div class="bus" id="busbox">KSRTC<br>🚌</div>',iconSize:[58,38],iconAnchor:[29,19]});
+          var marker=L.marker([lat,lng],{icon:icon}).addTo(map);
+          var sel=document.getElementById('dist');
+          districts.forEach(function(d,i){var o=document.createElement('option');o.value=i;o.text=d[0];sel.add(o);});
+          sel.onchange=function(){var d=districts[sel.value];lat=d[1];lng=d[2];speed=0;map.setView([lat,lng],17);};
+          function hold(id,name){var e=document.getElementById(id);
+          e.ontouchstart=function(ev){ev.preventDefault();keys[name]=1;};
+          e.ontouchend=function(){keys[name]=0;};
+          e.onmousedown=function(){keys[name]=1;};e.onmouseup=function(){keys[name]=0;};}
+          hold('left','l');hold('right','r');hold('gas','g');hold('brake','b');
+          setInterval(function(){
+          if(keys.g)speed=Math.min(speed+0.7,80);
+          if(keys.b)speed=Math.max(speed-1.5,-20);
+          if(!keys.g&&!keys.b)speed*=0.985;
+          if(keys.l)head-=2.2; if(keys.r)head+=2.2;
+          var rad=head*Math.PI/180,step=speed*0.00000045;
+          lat+=Math.cos(rad)*step; lng+=Math.sin(rad)*step/Math.cos(lat*Math.PI/180);
+          marker.setLatLng([lat,lng]); map.panTo([lat,lng],{animate:false});
+          var bb=document.getElementById('busbox'); if(bb)bb.style.transform='rotate('+head+'deg)';
+          document.getElementById('speed').innerText=Math.round(Math.abs(speed))+' km/h';
+          },50);
+          </script></body></html>
+          """ }
+          }
+          EOF
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Koppal-Bus-Game-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
